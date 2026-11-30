@@ -1,3 +1,4 @@
+import { EventEntityLinks } from "../components/EventEntityLinks";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
@@ -31,6 +32,7 @@ const TABS = [
   { id: "conexiones", label: "Conexiones" },
   { id: "pronosticos", label: "Pronósticos" },
   { id: "actividad", label: "Actividad" },
+  { id: "entidades", label: "Entidades e impactos" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -97,7 +99,7 @@ export function EventDetailPage() {
   }
 
   if (!detail) {
-    const fallback = mockStories.find((story) => story.id === id);
+    const fallback = stories.find((story) => story.id === id) ?? mockStories.find((story) => story.id === id);
 
     return (
       <div className="ev-shell">
@@ -110,6 +112,7 @@ export function EventDetailPage() {
             ? "Este es un acontecimiento de demostración: sólo existe en el mapa de prueba."
             : `No se pudo cargar el acontecimiento (${error}).`}
         </p>
+        {fallback && <EventEntityLinks key={id} eventId={id} eventTitle={fallback.title} />}
       </main>
       </div>
     );
@@ -158,6 +161,7 @@ export function EventDetailPage() {
           />
         )}
         {tab === "pronosticos" && <EventForecasts detail={detail} player={player} reload={reload} />}
+        {tab === "entidades" && <EventEntityLinks key={id} eventId={id} eventTitle={detail.story.title} />}
         {tab === "actividad" && <EventActivity detail={detail} />}
       </div>
 

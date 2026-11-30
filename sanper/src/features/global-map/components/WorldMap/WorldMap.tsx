@@ -342,7 +342,7 @@ export function WorldMap({ stories }: WorldMapProps) {
         )}
 
         {workspace.events && selectedStory && !mode && !draft && tool==="explore" && (
-          <StoryCard
+          <div><Link to={`/evento/${encodeURIComponent(selectedStory.id)}?tab=entidades`}>Vincular entidades e impactos →</Link><StoryCard
             story={selectedStory}
             allStories={visibleStories}
             onClose={() => setSelectedId(null)}
@@ -364,7 +364,7 @@ export function WorldMap({ stories }: WorldMapProps) {
               });
               setSelectedId(null);
             }}
-          />
+          /></div>
         )}
       </div>
 
