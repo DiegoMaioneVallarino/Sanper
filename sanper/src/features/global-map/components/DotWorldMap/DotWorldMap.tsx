@@ -1,3 +1,5 @@
+import type {TradeRoute} from "../../workspace/routes";
+import type {Point} from "../../workspace/model";
 import {
   useEffect,
   useMemo,
@@ -97,6 +99,8 @@ export interface DotWorldMapProps {
   workspaceMarkers?: {id: string; name: string; latitude: number; longitude: number}[];
   workspaceLinks?: {id: string; from: string; to: string; label?:string; direction?:"directed"|"mutual"}[];
   onWorkspaceMarker?: (id: string) => void;
+  tradeRoutes?: TradeRoute[];
+  routeDraft?: Point[];
   pin?: { latitude: number; longitude: number } | null;
 }
 
@@ -112,7 +116,7 @@ export function DotWorldMap({
   onPickStory,
   onPickPoint,
   showCapitals = true, showLinks = true, selectedCountry = null, onSelectCountry,
-  workspaceMarkers = [], workspaceLinks = [], onWorkspaceMarker,
+  workspaceMarkers = [], workspaceLinks = [], onWorkspaceMarker, tradeRoutes=[], routeDraft=[],
   pin = null,
 }: DotWorldMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -541,6 +545,9 @@ export function DotWorldMap({
         const points = workspaceMarkers.map(project).filter(visible);
         const endpoints = [...points,...worldCapitals.map(c=>project({...c,id:`country:${c.countryCode}`,name:c.city})).filter(visible)];
         return <>
+          <svg className="dot-map__links" width={layout.width} height={layout.height} aria-hidden="true">
+            {[...tradeRoutes.map(r=>({...r,draft:false})),{id:"draft",name:"Borrador",points:routeDraft,status:"desconocida",chokepoints:[],draft:true}].map(r=>{const ps=r.points.map((p,i)=>project({...p,id:String(i),name:r.name}));const color=r.draft?"#fff":r.status==="interrumpida"?"#ef7777":r.status==="restringida"?"#eab66b":"#72b8ff";return <g key={r.id}><title>{r.name}</title>{ps.slice(1).map((b,i)=>{const a=ps[i];return visible(a)&&visible(b)&&Math.abs(r.points[i].longitude-r.points[i+1].longitude)<=180?<line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color} strokeWidth="2.5" strokeDasharray={r.draft?"4 3":undefined}/>:null;})}{ps.map((p,i)=>visible(p)?<circle key={i} cx={p.x} cy={p.y} r={r.chokepoints.includes(i)?5:2.5} fill={r.chokepoints.includes(i)?"#ffb65e":color}/>:null)}</g>;})}
+          </svg>
           {showLinks && <svg className="dot-map__links" width={layout.width} height={layout.height} aria-hidden="true">
             <defs><marker id="workspace-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path d="M0 0 L6 3 L0 6 Z" fill="#69d7ca"/></marker></defs>
             {workspaceLinks.map(l => {const a=endpoints.find(p=>p.id===l.from), b=endpoints.find(p=>p.id===l.to); return a && b ? <g key={l.id}><title>{l.label}</title><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#69d7ca" strokeDasharray="5 3" markerEnd="url(#workspace-arrow)" markerStart={l.direction==="mutual"?"url(#workspace-arrow)":undefined}/></g> : null;})}

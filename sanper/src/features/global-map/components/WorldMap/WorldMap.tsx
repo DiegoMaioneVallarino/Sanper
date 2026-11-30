@@ -1,3 +1,5 @@
+import {RouteEditor} from "../../workspace/RouteEditor";
+import type {TradeRoute} from "../../workspace/routes";
 import { worldCapitals } from "../../data/worldCapitals";
 import {
   useEffect,
@@ -74,7 +76,11 @@ export function WorldMap({ stories }: WorldMapProps) {
   const player = usePlayer();
 
   const [workspace,setWorkspace]=useState(loadWorkspace);
-  const [tool,setTool]=useState<"explore"|"entity"|"connect">("explore");
+  const [tool,setTool]=useState<"explore"|"entity"|"connect"|"route">("explore");
+  const [routePoints,setRoutePoints]=useState<Point[]>([]);
+  const [editingRoute,setEditingRoute]=useState<TradeRoute|null>(null);
+  const [routeSession,setRouteSession]=useState(0);
+  function startRoute(){setTool("route");setMode(null);setDraft(null);setOrigin(null);setDestination(null);setRoutePoints([]);setEditingRoute(null);setRouteSession(n=>n+1);setWorkspace(w=>({...w,routesVisible:true}));}
   const [country,setCountry]=useState<Point|null>(null);
   const [draft,setDraft]=useState<Point|null>(null);
   const [entityId,setEntityId]=useState<string|null>(null);
@@ -99,7 +105,7 @@ export function WorldMap({ stories }: WorldMapProps) {
   /* /global?registrar=1 (desde "Señalarlo en el mapa") entra al modo pin. */
   useEffect(() => {
     if (params.get("registrar") === "1") {
-      setMode({ type: "pin" });
+      setTool("explore");setMode({ type: "pin" });
       const next = new URLSearchParams(params);
       next.delete("registrar");
       setParams(next, { replace: true });
@@ -221,11 +227,12 @@ export function WorldMap({ stories }: WorldMapProps) {
         <button aria-pressed={mode?.type==="pin"} onClick={()=>{setTool("explore");setMode({type:"pin"});setDraft(null);setOrigin(null);setDestination(null);}}>+ Evento</button>
         <button aria-pressed={tool==="entity"} onClick={()=>{setTool("entity");setMode(null);setDraft(null);setOrigin(null);setDestination(null);}}>+ Entidad</button>
         <button aria-pressed={tool==="connect"} onClick={()=>{setTool("connect");setMode(null);setOrigin(null);setDestination(null);setDraft(null);setWorkspace(w=>({...w,entities:true}));setKindFilter("all");}}>Conectar entidades</button>
-        <details><summary>Capas</summary><div className="workspace-layers">{([['events','Eventos'],['entities','Entidades locales'],['capitals','Capitales'],['links','Conexiones']] as const).map(([key,label])=><label key={key}><input type="checkbox" checked={workspace[key]} onChange={e=>setWorkspace(w=>({...w,[key]:e.target.checked}))}/>{label}</label>)}</div></details>
+        <button aria-pressed={tool==="route"} onClick={startRoute}>Rutas</button>
+        <details><summary>Capas</summary><div className="workspace-layers">{([['events','Eventos'],['entities','Entidades locales'],['capitals','Capitales'],['links','Conexiones'],['routesVisible','Rutas comerciales']] as const).map(([key,label])=><label key={key}><input type="checkbox" checked={workspace[key]} onChange={e=>setWorkspace(w=>({...w,[key]:e.target.checked}))}/>{label}</label>)}</div></details>
         <select aria-label="Tipo de entidad" value={kindFilter} onChange={e=>setKindFilter(e.target.value as Kind|"all")}><option value="all">Todas las entidades</option>{kinds.map(k=><option key={k}>{k}</option>)}</select>
       </div>
-      <div className="workspace-legend">{workspace.events&&<span>● Eventos</span>}{workspace.entities&&<span>◆ Entidades propuestas</span>}{workspace.capitals&&<span>· Capitales</span>}{workspace.links&&<span>┄ Conexiones</span>}{storageError&&<span>No se pudo guardar localmente</span>}</div>
-      {tool!=="explore"&&<div className="workspace-hint">{tool==="entity"?"Selecciona una ubicación en el mapa":origin?"Selecciona la entidad de destino":"Selecciona la entidad de origen"}</div>}
+      <div className="workspace-legend">{workspace.events&&<span>● Eventos</span>}{workspace.entities&&<span>◆ Entidades propuestas</span>}{workspace.capitals&&<span>· Capitales</span>}{workspace.links&&<span>┄ Conexiones</span>}{workspace.routesVisible&&<span>━ Rutas comerciales</span>}{storageError&&<span>No se pudo guardar localmente</span>}</div>
+      {tool!=="explore"&&<div className="workspace-hint">{tool==="route"?"Pulsa el mapa para añadir puntos a la ruta":tool==="entity"?"Selecciona una ubicación en el mapa":origin?"Selecciona la entidad de destino":"Selecciona la entidad de origen"}</div>}
 
       <div className="world-map__filters">
         <button
@@ -269,13 +276,14 @@ export function WorldMap({ stories }: WorldMapProps) {
           className="world-map__register"
           onClick={() => {
             setSelectedId(null);
-            setMode({ type: "pin" });
+            setTool("explore");setMode({ type: "pin" });
           }}
         >
           + Registrar acontecimiento
         </button>
       </div>
 
+      {tool==="route"&&<RouteEditor key={routeSession} routes={workspace.routes} points={routePoints} markers={workspace.markers} editing={editingRoute} onStart={startRoute} onPoints={setRoutePoints} onUndo={()=>setRoutePoints(p=>p.slice(0,-1))} onCancel={()=>setTool("explore")} onEdit={r=>{setEditingRoute(r);setRoutePoints(r.points);setRouteSession(n=>n+1);}} onDelete={id=>{setWorkspace(w=>({...w,routes:w.routes.filter(r=>r.id!==id)}));if(editingRoute?.id===id)startRoute();}} onSave={r=>{setWorkspace(w=>({...w,routes:[...w.routes.filter(x=>x.id!==r.id),r]}));setTool("explore");}}/>}
       <div className="world-map__canvas">
         <DotWorldMap
           stories={workspace.events ? visibleStories : []}
@@ -284,6 +292,8 @@ export function WorldMap({ stories }: WorldMapProps) {
           selectedCountry={country?.countryCode}
           workspaceMarkers={localMarkers}
           workspaceLinks={workspace.connections}
+          tradeRoutes={workspace.routesVisible?workspace.routes.filter(r=>tool!=="route"||r.id!==editingRoute?.id):[]}
+          routeDraft={tool==="route"?routePoints:[]}
           onSelectCountry={point=>{setCountry(point);setEntityId(null);setSelectedId(null);setPlaying(false);}}
           onWorkspaceMarker={id=>{setSelectedId(null);setCountry(null);if(tool==="connect"){if(!origin)setOrigin(id);else if(origin!==id)setDestination(id);}else setEntityId(id);}}
           selectedStoryId={mode?.type === "connect" ? mode.from.id : selectedId}
@@ -294,7 +304,7 @@ export function WorldMap({ stories }: WorldMapProps) {
             setSelectedId(id);setCountry(null);setEntityId(null);
           }}
           onHighlightStory={setHighlightedId}
-          pickMode={mode?.type === "connect" ? "story" : mode?.type === "pin" || tool === "entity" ? "point" : null}
+          pickMode={mode?.type === "connect" ? "story" : mode?.type === "pin" || tool === "entity" || tool === "route" ? "point" : null}
           pickFromId={mode?.type === "connect" ? mode.from.id : null}
           onPickStory={(id) => {
             const to = stories.find((s) => s.id === id);
@@ -304,6 +314,7 @@ export function WorldMap({ stories }: WorldMapProps) {
             }
           }}
           onPickPoint={(point) => {
+            if(tool==="route" && !mode){setRoutePoints(p=>[...p,point]);return;}
             if(tool==="entity" && !mode){setDraft(point);setTool("explore");setCountry(null);setEntityId(null);setSelectedId(null);return;}
             setMapPlay({
               type: "register",
