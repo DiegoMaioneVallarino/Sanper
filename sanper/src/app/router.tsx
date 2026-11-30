@@ -1,3 +1,4 @@
+import { VerificationPage } from "../features/verification/VerificationPage";
 import { ResearchPage } from "../features/research/ResearchPage";
 import { AtlasPage } from "../features/atlas/AtlasPage";
 import {
@@ -49,6 +50,7 @@ import { ModerationPage } from "../features/events/moderation/ModerationPage";
     element: <MainLayout />,
 
     children: [
+      { path: "/verificacion", element: <VerificationPage /> },
       { path: "/atlas", element: <AtlasPage /> },
       { path: "/investigacion", element: <ResearchPage /> },
       {
