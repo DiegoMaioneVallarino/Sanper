@@ -19,8 +19,21 @@ import {
   timelineRange,
 } from "../EventTimeline/EventTimeline";
 import { StoryCard } from "./StoryCard";
+import { useSearchParams } from "react-router-dom";
+
+import { usePlayer } from "../../../events/play/kit";
+import {
+  ConnectPlay,
+  countryName,
+  RegisterPlay,
+  type PlacePreset,
+} from "../../../events/play/plays";
 
 import "./WorldMap.css";
+import {loadWorkspace,kinds} from "../../workspace/model";
+import type {Point,Kind} from "../../workspace/model";
+import {MarkerEditor,ConnectionEditor} from "../../workspace/WorkspacePanel";
+import "../../workspace/workspace.css";
 
 interface WorldMapProps {
   stories: Story[];
@@ -44,7 +57,47 @@ const PLAYBACK_MS = 12_000;
 /* Un acontecimiento "late" en el mapa durante sus primeros días. */
 const FRESH_WINDOW_MS = 4 * 86_400_000;
 
+/* Jugadas que se hacen directamente sobre el mapa. */
+type MapMode =
+  | null
+  | { type: "connect"; from: Story }
+  | { type: "pin" };
+
+type MapPlay =
+  | null
+  | { type: "connect"; from: Story; to: Story }
+  | { type: "register"; preset: PlacePreset };
+
 export function WorldMap({ stories }: WorldMapProps) {
+  const [params, setParams] = useSearchParams();
+  const player = usePlayer();
+
+  const [workspace,setWorkspace]=useState(loadWorkspace);
+  const [tool,setTool]=useState<"explore"|"entity"|"connect">("explore");
+  const [country,setCountry]=useState<Point|null>(null);
+  const [draft,setDraft]=useState<Point|null>(null);
+  const [entityId,setEntityId]=useState<string|null>(null);
+  const [origin,setOrigin]=useState<string|null>(null);
+  const [destination,setDestination]=useState<string|null>(null);
+  const [kindFilter,setKindFilter]=useState<Kind|"all">("all");
+  const [storageError,setStorageError]=useState(false);
+  useEffect(()=>{try{localStorage.setItem("sanper-map-workspace-v1",JSON.stringify(workspace));setStorageError(false);}catch{setStorageError(true);}},[workspace]);
+  const localMarkers=workspace.entities ? workspace.markers.filter(m=>kindFilter==="all"||m.kind===kindFilter):[];
+  const entity=workspace.markers.find(m=>m.id===entityId);
+  const from=workspace.markers.find(m=>m.id===origin), to=workspace.markers.find(m=>m.id===destination);
+  const [mode, setMode] = useState<MapMode>(null);
+  const [mapPlay, setMapPlay] = useState<MapPlay>(null);
+
+  /* /global?registrar=1 (desde "Señalarlo en el mapa") entra al modo pin. */
+  useEffect(() => {
+    if (params.get("registrar") === "1") {
+      setMode({ type: "pin" });
+      const next = new URLSearchParams(params);
+      next.delete("registrar");
+      setParams(next, { replace: true });
+    }
+  }, [params, setParams]);
+
   const [activeSector, setActiveSector] =
     useState<SectorFilter>("all");
 
@@ -154,6 +207,18 @@ export function WorldMap({ stories }: WorldMapProps) {
 
   return (
     <div className="world-map">
+      <div className="workspace-toolbar">
+        <strong>Map Workspace <small>· Local</small></strong>
+        <button aria-pressed={tool==="explore"&&!mode} onClick={()=>{setTool("explore");setMode(null);setOrigin(null);setDestination(null);setDraft(null);}}>Explorar</button>
+        <button aria-pressed={mode?.type==="pin"} onClick={()=>{setTool("explore");setMode({type:"pin"});setDraft(null);setOrigin(null);setDestination(null);}}>+ Evento</button>
+        <button aria-pressed={tool==="entity"} onClick={()=>{setTool("entity");setMode(null);setDraft(null);setOrigin(null);setDestination(null);}}>+ Entidad</button>
+        <button aria-pressed={tool==="connect"} onClick={()=>{setTool("connect");setMode(null);setOrigin(null);setDestination(null);setDraft(null);setWorkspace(w=>({...w,entities:true}));setKindFilter("all");}}>Conectar entidades</button>
+        <details><summary>Capas</summary><div className="workspace-layers">{([['events','Eventos'],['entities','Entidades locales'],['capitals','Capitales'],['links','Conexiones']] as const).map(([key,label])=><label key={key}><input type="checkbox" checked={workspace[key]} onChange={e=>setWorkspace(w=>({...w,[key]:e.target.checked}))}/>{label}</label>)}</div></details>
+        <select aria-label="Tipo de entidad" value={kindFilter} onChange={e=>setKindFilter(e.target.value as Kind|"all")}><option value="all">Todas las entidades</option>{kinds.map(k=><option key={k}>{k}</option>)}</select>
+      </div>
+      <div className="workspace-legend">{workspace.events&&<span>● Eventos</span>}{workspace.entities&&<span>◆ Entidades propuestas</span>}{workspace.capitals&&<span>· Capitales</span>}{workspace.links&&<span>┄ Conexiones</span>}{storageError&&<span>No se pudo guardar localmente</span>}</div>
+      {tool!=="explore"&&<div className="workspace-hint">{tool==="entity"?"Selecciona una ubicación en el mapa":origin?"Selecciona la entidad de destino":"Selecciona la entidad de origen"}</div>}
+
       <div className="world-map__filters">
         <button
           className={`world-map__filter ${
@@ -190,29 +255,104 @@ export function WorldMap({ stories }: WorldMapProps) {
             </button>
           );
         })}
+
+        <button
+          type="button"
+          className="world-map__register"
+          onClick={() => {
+            setSelectedId(null);
+            setMode({ type: "pin" });
+          }}
+        >
+          + Registrar acontecimiento
+        </button>
       </div>
 
       <div className="world-map__canvas">
         <DotWorldMap
-          stories={visibleStories}
-          selectedStoryId={selectedId}
+          stories={workspace.events ? visibleStories : []}
+          showCapitals={workspace.capitals}
+          showLinks={workspace.links}
+          selectedCountry={country?.countryCode}
+          workspaceMarkers={localMarkers}
+          workspaceLinks={workspace.connections}
+          onSelectCountry={point=>{setCountry(point);setEntityId(null);setSelectedId(null);setPlaying(false);}}
+          onWorkspaceMarker={id=>{setSelectedId(null);setCountry(null);if(tool==="connect"){if(!origin)setOrigin(id);else if(origin!==id)setDestination(id);}else setEntityId(id);}}
+          selectedStoryId={mode?.type === "connect" ? mode.from.id : selectedId}
           highlightedStoryId={highlightedId}
           freshStoryIds={freshStoryIds}
           onSelectStory={(id) => {
             setPlaying(false);
-            setSelectedId(id);
+            setSelectedId(id);setCountry(null);setEntityId(null);
           }}
           onHighlightStory={setHighlightedId}
+          pickMode={mode?.type === "connect" ? "story" : mode?.type === "pin" || tool === "entity" ? "point" : null}
+          pickFromId={mode?.type === "connect" ? mode.from.id : null}
+          onPickStory={(id) => {
+            const to = stories.find((s) => s.id === id);
+            if (mode?.type === "connect" && to) {
+              setMapPlay({ type: "connect", from: mode.from, to });
+              setMode(null);
+            }
+          }}
+          onPickPoint={(point) => {
+            if(tool==="entity" && !mode){setDraft(point);setTool("explore");setCountry(null);setEntityId(null);setSelectedId(null);return;}
+            setMapPlay({
+              type: "register",
+              preset: {
+                ...point,
+                name: point.countryCode ? countryName(point.countryCode) : "Punto en el mapa",
+              },
+            });
+            setMode(null);
+          }}
+          pin={mapPlay?.type === "register" ? mapPlay.preset : draft}
         />
 
-        {selectedStory && (
+        {mode && (
+          <div className="world-map__mode" role="status">
+            <span>
+              {mode.type === "connect"
+                ? `Toca el acontecimiento al que afecta «${mode.from.title}»`
+                : "Toca el lugar donde está pasando"}
+            </span>
+            <button type="button" onClick={() => setMode(null)}>
+              Cancelar
+            </button>
+          </div>
+        )}
+
+        {workspace.events && selectedStory && !mode && !draft && tool==="explore" && (
           <StoryCard
             story={selectedStory}
+            allStories={visibleStories}
             onClose={() => setSelectedId(null)}
+            onSelectStory={setSelectedId}
+            onConnect={() => {
+              setMode({ type: "connect", from: selectedStory });
+              setSelectedId(null);
+            }}
+            onRegisterNear={() => {
+              if (!selectedStory.location) return;
+              setMapPlay({
+                type: "register",
+                preset: {
+                  latitude: selectedStory.location.latitude,
+                  longitude: selectedStory.location.longitude,
+                  countryCode: selectedStory.countries.find((c) => c.role === "involved")?.countryCode ?? null,
+                  name: selectedStory.location.name,
+                },
+              });
+              setSelectedId(null);
+            }}
           />
         )}
       </div>
 
+      {country && <section className="workspace-context"><button onClick={()=>setCountry(null)}>Cerrar ×</button><strong>{country.countryCode ? countryName(country.countryCode) : "Ubicación"}</strong><small>{visibleStories.filter(s=>s.countries.some(c=>c.countryCode.toUpperCase()===country.countryCode)).length} acontecimientos visibles · {workspace.markers.filter(m=>m.countryCode===country.countryCode).length} entidades locales</small><button onClick={()=>{setDraft(country);setCountry(null);}}>+ Entidad aquí</button><button onClick={()=>{setMapPlay({type:"register",preset:{...country,name:country.countryCode?countryName(country.countryCode):"Ubicación"}});setCountry(null);}}>+ Evento aquí</button>{visibleStories.filter(s=>s.countries.some(c=>c.countryCode.toUpperCase()===country.countryCode)).map(s=><button key={s.id} onClick={()=>{setSelectedId(s.id);setCountry(null);setWorkspace(w=>({...w,events:true}));}}>{s.title}</button>)}</section>}
+      {entity && <section className="workspace-context"><button onClick={()=>setEntityId(null)}>Cerrar ×</button><strong>{entity.name}</strong><small>{entity.kind} · Propuesta local sin verificar</small><a href={entity.source} target="_blank" rel="noreferrer">Consultar fuente</a><button onClick={()=>{setTool("connect");setOrigin(entity.id);setDestination(null);setEntityId(null);}}>Conectar desde aquí</button>{workspace.connections.filter(c=>c.from===entity.id||c.to===entity.id).map(c=><small key={c.id}>{workspace.markers.find(m=>m.id===c.from)?.name} → {c.label} → {workspace.markers.find(m=>m.id===c.to)?.name}</small>)}</section>}
+      {draft && <MarkerEditor key={`${draft.latitude}:${draft.longitude}`} point={draft} onCancel={()=>setDraft(null)} onSave={m=>{setWorkspace(w=>({...w,entities:true,markers:[...w.markers,m]}));setKindFilter("all");setDraft(null);setEntityId(m.id);}}/>}
+      {from&&to&&<ConnectionEditor key={`${from.id}:${to.id}`} from={from} to={to} onCancel={()=>{setOrigin(null);setDestination(null);setTool("explore");}} onSave={c=>{setWorkspace(w=>({...w,links:true,connections:[...w.connections,c]}));setOrigin(null);setDestination(null);setTool("explore");setEntityId(c.from);}}/>}
       <EventTimeline
         stories={sectorStories}
         range={range}
@@ -231,6 +371,26 @@ export function WorldMap({ stories }: WorldMapProps) {
         }}
         onHighlightStory={setHighlightedId}
       />
+
+      {mapPlay?.type === "connect" && (
+        <ConnectPlay
+          from={{ id: mapPlay.from.id, title: mapPlay.from.title }}
+          presetTarget={{ id: mapPlay.to.id, title: mapPlay.to.title }}
+          stories={stories}
+          player={player}
+          onClose={() => setMapPlay(null)}
+          onDone={() => player.refresh()}
+        />
+      )}
+
+      {mapPlay?.type === "register" && (
+        <RegisterPlay
+          preset={mapPlay.preset}
+          player={player}
+          onClose={() => setMapPlay(null)}
+          onDone={() => player.refresh()}
+        />
+      )}
     </div>
   );
 }

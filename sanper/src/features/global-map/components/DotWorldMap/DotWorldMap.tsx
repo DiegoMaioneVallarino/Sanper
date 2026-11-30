@@ -5,11 +5,12 @@ import {
   useState,
 } from "react";
 
-import type { Story } from "../../../../shared/domain";
+import type { LinkKind, Story } from "../../../../shared/domain";
 
 import { worldCapitals } from "../../data/worldCapitals";
 
 import {
+  cellToCoordinates,
   coordinatesToCell,
   loadLandGrid,
   type LandGrid,
@@ -76,6 +77,27 @@ export interface DotWorldMapProps {
   freshStoryIds: Set<string>;
   onSelectStory: (storyId: string | null) => void;
   onHighlightStory: (storyId: string | null) => void;
+  /*
+   * Modo juego: "story" = tocar un acontecimiento lo elige;
+   * "point" = tocar tierra suelta un pin.
+   */
+  pickMode?: "story" | "point" | null;
+  /* Acontecimiento del que sale la línea en el modo "story". */
+  pickFromId?: string | null;
+  onPickStory?: (storyId: string) => void;
+  onPickPoint?: (point: {
+    latitude: number;
+    longitude: number;
+    countryCode: string | null;
+  }) => void;
+  showCapitals?: boolean;
+  showLinks?: boolean;
+  selectedCountry?: string | null;
+  onSelectCountry?: (point: {latitude: number; longitude: number; countryCode: string | null}) => void;
+  workspaceMarkers?: {id: string; name: string; latitude: number; longitude: number}[];
+  workspaceLinks?: {id: string; from: string; to: string}[];
+  onWorkspaceMarker?: (id: string) => void;
+  pin?: { latitude: number; longitude: number } | null;
 }
 
 export function DotWorldMap({
@@ -85,6 +107,13 @@ export function DotWorldMap({
   freshStoryIds,
   onSelectStory,
   onHighlightStory,
+  pickMode = null,
+  pickFromId = null,
+  onPickStory,
+  onPickPoint,
+  showCapitals = true, showLinks = true, selectedCountry = null, onSelectCountry,
+  workspaceMarkers = [], workspaceLinks = [], onWorkspaceMarker,
+  pin = null,
 }: DotWorldMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -262,11 +291,13 @@ export function DotWorldMap({
 
         let fill = COLORS.land;
 
-        if (value > 0 && countryColors.has(value)) {
+        if (value > 0 && grid.codes[value - 1].toUpperCase() === selectedCountry) {
+          fill = "rgba(86, 190, 180, .85)";
+        } else if (value > 0 && countryColors.has(value)) {
           fill = countryColors.get(value) as string;
         } else if (value > 0 && value === hoveredIndex) {
           fill = COLORS.landHover;
-        } else if (capitalCells.has(position)) {
+        } else if (showCapitals && capitalCells.has(position)) {
           fill = COLORS.capital;
         }
 
@@ -279,7 +310,7 @@ export function DotWorldMap({
         );
       }
     }
-  }, [grid, layout, countryColors, capitalCells, hoveredIndex]);
+  }, [grid, layout, countryColors, capitalCells, hoveredIndex, selectedCountry, showCapitals]);
 
   /* Posición en píxeles de cada acontecimiento. */
   const markers = useMemo(() => {
@@ -303,6 +334,52 @@ export function DotWorldMap({
       });
   }, [stories, grid, layout]);
 
+  const markerSize = layout ? Math.max(layout.cell * 2.2, 11) : 11;
+
+  /*
+   * Vínculos del acontecimiento enfocado: salientes (A → B) y
+   * entrantes (B → A), sólo entre acontecimientos visibles.
+   */
+  const linkLines = useMemo(() => {
+    if (!focusStory) return [];
+
+    const position = new Map(
+      markers.map((marker) => [marker.story.id, marker]),
+    );
+
+    const lines: {
+      id: string;
+      kind: LinkKind;
+      from: { x: number; y: number };
+      to: { x: number; y: number };
+      incoming: boolean;
+    }[] = [];
+
+    const source = position.get(focusStory.id);
+
+    for (const link of focusStory.links ?? []) {
+      const target = position.get(link.toStoryId);
+
+      if (source && target) {
+        lines.push({ id: link.id, kind: link.kind, from: source, to: target, incoming: false });
+      }
+    }
+
+    for (const story of stories) {
+      for (const link of story.links ?? []) {
+        if (link.toStoryId !== focusStory.id) continue;
+
+        const origin = position.get(story.id);
+
+        if (origin && source) {
+          lines.push({ id: link.id, kind: link.kind, from: origin, to: source, incoming: true });
+        }
+      }
+    }
+
+    return lines;
+  }, [focusStory, markers, stories, markerSize]);
+
   function cellAt(clientX: number, clientY: number) {
     const canvas = canvasRef.current;
 
@@ -321,7 +398,7 @@ export function DotWorldMap({
       col >= grid.cols ||
       row >= grid.visibleRows
     ) {
-      return { x, y, code: null };
+      return { x, y, code: null, col, row, land: false };
     }
 
     const value = grid.cells[row * grid.cols + col];
@@ -330,6 +407,9 @@ export function DotWorldMap({
       x,
       y,
       code: value > 0 ? grid.codes[value - 1] : null,
+      col,
+      row,
+      land: value >= 0,
     };
   }
 
@@ -343,7 +423,6 @@ export function DotWorldMap({
 
   const hoverStories = hover?.code ? storiesForCountry(hover.code) : [];
 
-  const markerSize = layout ? Math.max(layout.cell * 2.2, 11) : 11;
 
   return (
     <div className="dot-map" ref={containerRef}>
@@ -354,8 +433,23 @@ export function DotWorldMap({
           setHover(cellAt(event.clientX, event.clientY))
         }
         onMouseLeave={() => setHover(null)}
+        style={pickMode === "point" ? { cursor: "copy" } : undefined}
         onClick={(event) => {
           const target = cellAt(event.clientX, event.clientY);
+
+          if (pickMode === "point") {
+            if (target && grid && target.col >= 0 && target.col < grid.cols && target.row >= 0 && target.row < grid.visibleRows) {
+              onPickPoint?.(cellToCoordinates(grid, target.col, target.row));
+            }
+            return;
+          }
+
+          if (pickMode === "story") return;
+
+          if (target?.code && grid && onSelectCountry) {
+            onSelectCountry(cellToCoordinates(grid, target.col, target.row));
+            return;
+          }
           const related = target?.code
             ? storiesForCountry(target.code)
             : [];
@@ -370,6 +464,86 @@ export function DotWorldMap({
 
       {error && <p className="dot-map__status">{error}</p>}
 
+      {showLinks && linkLines.length > 0 && layout && (
+        <svg
+          className="dot-map__links"
+          width={layout.width}
+          height={layout.height}
+          aria-hidden="true"
+        >
+          <defs>
+            {(["implication", "mechanism", "precursor"] as const).map((kind) => (
+              <marker
+                key={kind}
+                id={`dot-map-arrow-${kind}`}
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M0 0L10 5L0 10z" className={`dot-map__arrow--${kind}`} />
+              </marker>
+            ))}
+          </defs>
+
+          {linkLines.map((line) => {
+            /* Curva suave: el punto de control se aparta de la recta. */
+            const mx = (line.from.x + line.to.x) / 2;
+            const my = (line.from.y + line.to.y) / 2;
+            const dx = line.to.x - line.from.x;
+            const dy = line.to.y - line.from.y;
+            const bend = 0.18;
+            const cx = mx - dy * bend;
+            const cy = my + dx * bend;
+
+            /* La flecha termina antes del marcador para no taparlo. */
+            const length = Math.hypot(line.to.x - cx, line.to.y - cy) || 1;
+            const gap = markerSize * 0.9;
+            const ex = line.to.x - ((line.to.x - cx) / length) * gap;
+            const ey = line.to.y - ((line.to.y - cy) / length) * gap;
+
+            return (
+              <path
+                key={`${line.id}-${line.incoming ? "in" : "out"}`}
+                className={`dot-map__link dot-map__link--${line.kind}${
+                  line.incoming ? " dot-map__link--incoming" : ""
+                }`}
+                d={`M${line.from.x} ${line.from.y} Q${cx} ${cy} ${ex} ${ey}`}
+                markerEnd={`url(#dot-map-arrow-${line.kind})`}
+              />
+            );
+          })}
+        </svg>
+      )}
+
+      {pin && grid && layout && (() => {
+        const { col, row } = coordinatesToCell(grid, pin.latitude, pin.longitude);
+        return (
+          <span
+            className="dot-map__pin"
+            style={{
+              left: layout.offsetX + (col + 0.5) * layout.cell,
+              top: layout.offsetY + (row + 0.5) * layout.cell,
+            }}
+            aria-hidden="true"
+          />
+        );
+      })()}
+
+      {grid && layout && (() => {
+        const points = workspaceMarkers.map(m => {
+          const {col,row} = coordinatesToCell(grid,m.latitude,m.longitude);
+          return {...m,x:layout.offsetX+(col+.5)*layout.cell,y:layout.offsetY+(row+.5)*layout.cell};
+        }).filter(m => m.y >= layout.offsetY && m.y < layout.offsetY + grid.visibleRows*layout.cell);
+        return <>
+          {showLinks && <svg className="dot-map__links" width={layout.width} height={layout.height} aria-hidden="true">
+            {workspaceLinks.map(l => {const a=points.find(p=>p.id===l.from), b=points.find(p=>p.id===l.to); return a && b ? <line key={l.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#69d7ca" strokeDasharray="5 3"/> : null;})}
+          </svg>}
+          {points.map(m=><button key={m.id} type="button" className="workspace-marker" style={{left:m.x,top:m.y,pointerEvents:pickMode ? "none" : undefined}} title={m.name} aria-label={m.name} onClick={()=>onWorkspaceMarker?.(m.id)}/>)}
+        </>;
+      })()}
       {markers.map(({ story, x, y }) => {
         const isSelected = story.id === selectedStoryId;
         const isHighlighted = story.id === highlightedStoryId;
@@ -382,11 +556,15 @@ export function DotWorldMap({
             className={[
               "dot-map__marker",
               `dot-map__marker--${story.relevance}`,
+              `dot-map__marker--state-${story.state ?? "announced"}`,
               isFresh ? "dot-map__marker--fresh" : "",
               isSelected ? "dot-map__marker--selected" : "",
               isHighlighted ? "dot-map__marker--highlighted" : "",
+              pickMode === "story" && story.id !== pickFromId ? "dot-map__marker--pickable" : "",
+              pickMode === "story" && story.id === pickFromId ? "dot-map__marker--origin" : "",
             ].join(" ")}
             style={{
+              pointerEvents: pickMode === "point" ? "none" : undefined,
               left: x,
               top: y,
               width: markerSize,
@@ -398,9 +576,13 @@ export function DotWorldMap({
             onMouseLeave={() => onHighlightStory(null)}
             onFocus={() => onHighlightStory(story.id)}
             onBlur={() => onHighlightStory(null)}
-            onClick={() =>
-              onSelectStory(isSelected ? null : story.id)
-            }
+            onClick={() => {
+              if (pickMode === "story") {
+                if (story.id !== pickFromId) onPickStory?.(story.id);
+                return;
+              }
+              onSelectStory(isSelected ? null : story.id);
+            }}
           >
             <span className="dot-map__marker-ring" />
 

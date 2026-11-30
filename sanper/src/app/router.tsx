@@ -37,6 +37,9 @@ import { GeopoliticsPage } from
   "../pages/EnergyPage/EnergyPage";
 
 import { GlobalPage } from "../pages/GlobalPage/GlobalPage";
+import { EventDetailPage } from "../features/events/pages/EventDetailPage";
+import { RegisterPage } from "../features/events/pages/RegisterPage";
+import { ModerationPage } from "../features/events/moderation/ModerationPage";
 
 
   const router = createBrowserRouter([
@@ -64,6 +67,23 @@ import { GlobalPage } from "../pages/GlobalPage/GlobalPage";
   path: "/global",
   element: <GlobalPage />,
 },
+      {
+        /* "Abrir mapa" del inicio apunta aquí. */
+        path: "/mapa",
+        element: <GlobalPage />,
+      },
+      {
+        path: "/evento/nuevo",
+        element: <RegisterPage />,
+      },
+      {
+        path: "/moderacion",
+        element: <ModerationPage />,
+      },
+      {
+        path: "/evento/:id",
+        element: <EventDetailPage />,
+      },
       {
         path: "/noticia/:slug",
         element: <ArticlePage />,
@@ -94,4 +114,4 @@ import { GlobalPage } from "../pages/GlobalPage/GlobalPage";
 
 export function AppRouter() {
   return <RouterProvider router={router} />;
-}
+}

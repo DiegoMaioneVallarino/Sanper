@@ -53,4 +53,4 @@ export const spanishFixtures: RawArticle[] = [
   receivedAt: "2026-09-29T19:05:00Z",
   language: "es",
 },
-];
+];

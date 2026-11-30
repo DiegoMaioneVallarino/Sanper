@@ -355,3 +355,24 @@ export function coordinatesToCell(
     ),
   };
 }
+
+/*
+ * Inverso de coordinatesToCell: centro de una celda → lat/lon,
+ * con la misma calibración lineal del mapa.
+ */
+export function cellToCoordinates(
+  grid: LandGrid,
+  col: number,
+  row: number,
+): { latitude: number; longitude: number; countryCode: string | null } {
+  const xPercent = ((col + 0.5) / grid.cols) * 100;
+  const yPercent = ((row + 0.5) / grid.rows) * 100;
+
+  const value = grid.cells[row * grid.cols + col] ?? -1;
+
+  return {
+    longitude: (xPercent - 46.1884822) / 0.27765693,
+    latitude: (49.17388057 - yPercent) / 0.50286929,
+    countryCode: value > 0 ? grid.codes[value - 1].toUpperCase() : null,
+  };
+}

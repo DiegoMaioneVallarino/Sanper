@@ -1,4 +1,10 @@
-import type { Story } from "../../../../shared/domain";
+import { Link } from "react-router-dom";
+
+import {
+  EVENT_STATE_LABEL,
+  LINK_KIND_VERB,
+  type Story,
+} from "../../../../shared/domain";
 
 import { sectorConfig } from "../../../stories/config/sectors";
 import { SectorIcon } from "../../../stories/components/SectorIcon/SectorIcon";
@@ -28,11 +34,27 @@ function name(code: string) {
 
 interface StoryCardProps {
   story: Story;
+  /* Para mostrar el título de los acontecimientos vinculados. */
+  allStories: Story[];
   onClose: () => void;
+  onSelectStory: (storyId: string) => void;
+  /* Jugadas sobre el mapa. */
+  onConnect: () => void;
+  onRegisterNear: () => void;
 }
 
 /* Detalle del acontecimiento seleccionado, sobre el mapa. */
-export function StoryCard({ story, onClose }: StoryCardProps) {
+export function StoryCard({
+  story,
+  allStories,
+  onClose,
+  onSelectStory,
+  onConnect,
+  onRegisterNear,
+}: StoryCardProps) {
+  const titles = new Map(allStories.map((s) => [s.id, s.title]));
+  const links = (story.links ?? []).filter((link) => titles.has(link.toStoryId));
+
   const involved = story.countries
     .filter((country) => country.role === "involved")
     .map((country) => name(country.countryCode));
@@ -58,6 +80,11 @@ export function StoryCard({ story, onClose }: StoryCardProps) {
         <span className="story-card__relevance">
           <i aria-hidden="true" />
           {RELEVANCE_LABEL[story.relevance]}
+          {story.state && (
+            <em className={`story-card__state story-card__state--${story.state}`}>
+              {EVENT_STATE_LABEL[story.state]}
+            </em>
+          )}
         </span>
 
         <button
@@ -109,6 +136,41 @@ export function StoryCard({ story, onClose }: StoryCardProps) {
           </>
         )}
       </dl>
+
+      {links.length > 0 && (
+        <ul className="story-card__links">
+          {links.map((link) => (
+            <li key={link.id} className={`story-card__link--${link.kind}`}>
+              <span>{LINK_KIND_VERB[link.kind]}</span>{" "}
+              <button type="button" onClick={() => onSelectStory(link.toStoryId)}>
+                {titles.get(link.toStoryId)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Link className="story-card__open" to={`/evento/${story.id}`}>
+        Ver el acontecimiento completo →
+      </Link>
+
+      <ul className="story-card__actions">
+        <li>
+          <Link to={`/evento/${story.id}?contribuir=fuente`}>Añadir información</Link>
+        </li>
+        <li>
+          <button type="button" onClick={onConnect}>
+            Conectar con otro acontecimiento
+          </button>
+        </li>
+        {story.location && (
+          <li>
+            <button type="button" onClick={onRegisterNear}>
+              Registrar un acontecimiento cercano
+            </button>
+          </li>
+        )}
+      </ul>
 
       <footer className="story-card__footer">
         <span className="story-card__sectors">

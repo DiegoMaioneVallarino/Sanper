@@ -1,4 +1,5 @@
 import type { Sector } from "./sectors";
+import type { EventState, StoryLinkRef } from "./registry";
 
 export type StoryImportance =
   | "local"
@@ -57,4 +58,14 @@ export interface Story {
 
   articleIds: string[];
   sourceIds: string[];
+
+  /* Registro (fase 1). Opcionales: los datos simulados pueden no traerlos. */
+  state?: EventState;
+  /* Vínculos salientes aprobados hacia otros eventos. */
+  links?: StoryLinkRef[];
+  /*
+   * Publicación: "proposed" = lo propuso alguien de la comunidad y
+   * aún no sale en el mapa; "active" = publicado.
+   */
+  publication?: "proposed" | "active" | "archived" | "rejected";
 }

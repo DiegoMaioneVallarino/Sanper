@@ -18,6 +18,18 @@ const storySelect = `
     s.longitude,
     s.started_at,
     s.updated_at,
+    s.state,
+    COALESCE((
+      SELECT json_agg(json_build_object(
+               'id', l.id, 'toStoryId', l.to_story,
+               'kind', l.kind, 'effect', l.effect,
+               'description', l.description)
+             ORDER BY l.created_at)
+        FROM story_links l
+       WHERE l.from_story = s.id
+         AND l.status = 'approved'
+    ), '[]'::json) AS links,
+    s.status AS publication,
     COALESCE((
       SELECT json_agg(json_build_object('code', t.code, 'name', t.name) ORDER BY t.code)
         FROM story_territories t
@@ -56,6 +68,9 @@ interface StoryRow {
   longitude: number | null;
   started_at: Date;
   updated_at: Date;
+  state: NonNullable<Story["state"]>;
+  links: NonNullable<Story["links"]>;
+  publication: NonNullable<Story["publication"]>;
   territories: Story["territories"];
   countries: Story["countries"];
   article_ids: string[];
@@ -86,6 +101,9 @@ function toStory(row: StoryRow): Story {
     countries: row.countries,
     articleIds: row.article_ids,
     sourceIds: row.source_ids,
+    state: row.state,
+    links: row.links,
+    publication: row.publication,
   };
 }
 
@@ -133,9 +151,9 @@ export async function upsertStory(
   await db.query(
     `INSERT INTO stories (
        id, title, summary, sectors, importance, relevance,
-       location_name, latitude, longitude, started_at, updated_at
+       location_name, latitude, longitude, started_at, updated_at, state
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      ON CONFLICT (id) DO UPDATE
         SET title = EXCLUDED.title,
             summary = EXCLUDED.summary,
@@ -159,6 +177,7 @@ export async function upsertStory(
       story.location?.longitude ?? null,
       story.startedAt,
       story.updatedAt,
+      story.state ?? "announced",
     ],
   );
 
@@ -187,6 +206,16 @@ export async function upsertStory(
       [story.id, country.countryCode, country.role],
     );
   }
+
+  /* Primer estado del historial, si aún no tiene. */
+  await db.query(
+    `INSERT INTO story_states (story_id, state, note, changed_at)
+     SELECT s.id, s.state, 'Estado inicial', s.started_at
+       FROM stories s
+      WHERE s.id = $1
+        AND NOT EXISTS (SELECT 1 FROM story_states WHERE story_id = $1)`,
+    [story.id],
+  );
 }
 
 /*

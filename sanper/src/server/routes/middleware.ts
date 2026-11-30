@@ -30,6 +30,12 @@ export const requireEditor: RequestHandler = (
   res.status(401).json({ error: "Se requiere token de editor." });
 };
 
+/* ¿La petición trae un token de editor válido? (sin cortarla) */
+export function isEditorRequest(req: Request): boolean {
+  if (!config.editorToken) return true;
+  return req.header("x-editor-token") === config.editorToken;
+}
+
 /* Envuelve handlers async para que los errores lleguen a Express. */
 export function asyncHandler(
   handler: (req: Request, res: Response) => Promise<void>,

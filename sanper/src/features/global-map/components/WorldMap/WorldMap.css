@@ -926,3 +926,240 @@
 
   color: #b9d7c3;
 }
+
+
+/* ── Registro en la tarjeta y la barra ───────────────── */
+
+.story-card__state {
+  margin-left: 6px;
+  padding: 1px 6px;
+
+  border: 1px solid rgba(201, 219, 207, 0.35);
+  border-radius: 999px;
+
+  color: #c9dbcf;
+
+  font-size: 9px;
+  font-style: normal;
+}
+
+.story-card__state--ongoing {
+  border-color: #e5484d;
+  color: #ff8c90;
+}
+
+.story-card__state--threatened {
+  border-color: #e99a18;
+  color: #f3bd5c;
+}
+
+.story-card__links {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+
+  margin: 0;
+  padding: 8px 0 0;
+
+  border-top: 1px solid rgba(120, 160, 135, 0.16);
+
+  list-style: none;
+
+  font-size: 11px;
+}
+
+.story-card__links li {
+  padding-left: 8px;
+
+  border-left: 2px solid #a7b5ad;
+}
+
+.story-card__links li span {
+  color: #71867a;
+}
+
+.story-card__links button {
+  padding: 0;
+
+  border: 0;
+
+  background: transparent;
+
+  color: #d3e3d8;
+
+  font: inherit;
+  text-align: left;
+
+  cursor: pointer;
+}
+
+.story-card__links button:hover {
+  text-decoration: underline;
+}
+
+.story-card__link--implication { border-left-color: #e5484d !important; }
+.story-card__link--mechanism   { border-left: 2px dashed #e99a18 !important; }
+.story-card__link--precursor   { border-left: 2px dotted #a7b5ad !important; }
+
+.story-card__open {
+  color: #82c49b;
+
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.story-card__open:hover {
+  text-decoration: underline;
+}
+
+.world-map__register {
+  flex: 0 0 auto;
+
+  margin-left: auto;
+  padding: 5px 9px;
+
+  border: 1px solid rgba(130, 196, 155, 0.4);
+  border-radius: 4px;
+
+  color: #82c49b;
+
+  font-size: 10px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.story-card__actions {
+  display: flex;
+  flex-direction: column;
+
+  gap: 2px;
+
+  margin: 0;
+  padding: 0;
+
+  list-style: none;
+}
+
+.story-card__actions a {
+  display: block;
+
+  padding: 6px 8px;
+
+  border-radius: 4px;
+
+  color: #c9dbcf;
+
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.story-card__actions a::before {
+  content: "+ ";
+
+  color: #82c49b;
+}
+
+.story-card__actions a:hover {
+  background: rgba(66, 117, 84, 0.18);
+}
+
+.story-card__actions button {
+  display: block;
+
+  width: 100%;
+  padding: 6px 8px;
+
+  border: 0;
+  border-radius: 4px;
+
+  background: none;
+
+  color: #c9dbcf;
+
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+
+  cursor: pointer;
+}
+
+.story-card__actions button::before {
+  content: "+ ";
+
+  color: #82c49b;
+}
+
+.story-card__actions button:hover {
+  background: rgba(66, 117, 84, 0.18);
+}
+
+button.world-map__register {
+  background: rgba(255, 159, 67, 0.12);
+  border-color: rgba(255, 159, 67, 0.5);
+
+  color: #ffb870;
+
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+/* Aviso del modo juego sobre el mapa. */
+.world-map__mode {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  z-index: 9;
+
+  display: flex;
+  align-items: center;
+
+  gap: 14px;
+
+  max-width: calc(100% - 24px);
+  padding: 10px 10px 10px 18px;
+
+  border-radius: 999px;
+
+  background: #f4f4f4;
+
+  color: #111;
+
+  font-size: 14px;
+  font-weight: 700;
+
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+
+  transform: translateX(-50%);
+
+  animation: world-map-mode-in 220ms ease-out;
+}
+
+.world-map__mode button {
+  flex: 0 0 auto;
+
+  padding: 7px 14px;
+
+  border: 0;
+  border-radius: 999px;
+
+  background: #111;
+
+  color: #f4f4f4;
+
+  font: inherit;
+  font-size: 13px;
+
+  cursor: pointer;
+}
+
+@keyframes world-map-mode-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}

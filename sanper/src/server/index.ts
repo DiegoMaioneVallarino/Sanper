@@ -9,6 +9,8 @@ import { config } from "./config";
 import { pool } from "./db/pool";
 import { migrate } from "./db/migrate";
 import { ingestionRouter } from "./routes/ingestion.routes";
+import { registryRouter } from "./routes/registry.routes";
+import { RegistryError } from "./repositories/registry.repo";
 import { reviewRouter } from "./routes/review.routes";
 import { storiesRouter } from "./routes/stories.routes";
 import { runIngestion } from "./services/ingestion.service";
@@ -30,6 +32,7 @@ app.get("/api/health", async (_req, res) => {
 app.use("/api/stories", storiesRouter);
 app.use("/api/review", reviewRouter);
 app.use("/api/ingestion", ingestionRouter);
+app.use("/api", registryRouter);
 
 app.use(
   (
@@ -38,6 +41,29 @@ app.use(
     res: Response,
     _next: NextFunction,
   ) => {
+    if (error instanceof RegistryError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+
+    /* Errores de PostgreSQL que son culpa de la petición, no del servidor. */
+    const code = (error as { code?: string })?.code;
+
+    if (code === "23505") {
+      res.status(409).json({ error: "Eso ya existe." });
+      return;
+    }
+
+    if (code === "23503") {
+      res.status(404).json({ error: "Algo a lo que se hace referencia no existe." });
+      return;
+    }
+
+    if (code === "23514" || code === "22P02") {
+      res.status(400).json({ error: "Datos no válidos." });
+      return;
+    }
+
     console.error("[api]", error);
     res.status(500).json({ error: "Error interno." });
   },

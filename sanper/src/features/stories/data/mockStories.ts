@@ -6,6 +6,12 @@ export const mockStories: Story[] = [
   {
     id: "hormuz-energy-pressure",
 
+    state: "threatened",
+    links: [
+      { id: "hormuz-energy-pressure--demo-opec-output", toStoryId: "demo-opec-output", kind: "precursor", description:
+          "La amenaza eleva la probabilidad de que OPEP+ ajuste su producción." },
+    ],
+
     title:
       "Mercados energéticos bajo presión en el Estrecho de Ormuz",
 
@@ -77,6 +83,9 @@ countries: [
   {
     id: "taiwan-technology",
 
+    state: "announced",
+    links: [],
+
     title:
       "Nueva actividad tecnológica en Taiwán",
 
@@ -136,6 +145,9 @@ countries: [
 
   {
     id: "europe-economic-coordination",
+
+    state: "announced",
+    links: [],
 
     title:
       "Europa discute nuevas medidas de coordinación económica",
@@ -207,6 +219,12 @@ countries: [
 
   {
     id: "demo-us-mx-tariffs",
+
+    state: "ongoing",
+    links: [
+      { id: "demo-us-mx-tariffs--demo-banxico-fx", toStoryId: "demo-banxico-fx", kind: "mechanism", description:
+          "La presión sobre el peso empuja a Banxico a fijar postura." },
+    ],
     title: "Aranceles de EE. UU. presionan al peso mexicano",
     summary:
       "Un anuncio arancelario sobre exportaciones mexicanas pone atención en el tipo de cambio y en las cadenas automotrices.",
@@ -235,6 +253,12 @@ countries: [
 
   {
     id: "demo-chip-export-controls",
+
+    state: "announced",
+    links: [
+      { id: "demo-chip-export-controls--taiwan-technology", toStoryId: "taiwan-technology", kind: "implication", description:
+          "Con los controles vigentes, esos chips no pueden venderse a China desde Taiwán." },
+    ],
     title: "Nuevos controles a la exportación de chips avanzados",
     summary:
       "Restricciones sobre semiconductores de alto rendimiento afectan a fabricantes en Asia y a sus clientes.",
@@ -262,6 +286,12 @@ countries: [
 
   {
     id: "demo-red-sea-shipping",
+
+    state: "ongoing",
+    links: [
+      { id: "demo-red-sea-shipping--europe-economic-coordination", toStoryId: "europe-economic-coordination", kind: "mechanism", description:
+          "Fletes y seguros más caros encarecen las importaciones europeas." },
+    ],
     title: "Desvío de rutas marítimas en el Mar Rojo",
     summary:
       "Navieras evalúan rodear África, con efecto en fletes, seguros y tiempos de entrega hacia Europa.",
@@ -288,6 +318,12 @@ countries: [
 
   {
     id: "demo-south-china-sea",
+
+    state: "threatened",
+    links: [
+      { id: "demo-south-china-sea--taiwan-technology", toStoryId: "taiwan-technology", kind: "precursor", description:
+          "Una escalada regional hace más probable una disrupción en el estrecho de Taiwán." },
+    ],
     title: "Tensiones marítimas en el Mar de China Meridional",
     summary:
       "Incidentes entre embarcaciones elevan la atención diplomática en la región.",
@@ -313,6 +349,9 @@ countries: [
 
   {
     id: "demo-opec-output",
+
+    state: "announced",
+    links: [],
     title: "OPEP+ revisa su política de producción",
     summary:
       "La reunión del grupo se sigue de cerca por su efecto en el precio del crudo.",
@@ -339,6 +378,9 @@ countries: [
 
   {
     id: "demo-banxico-fx",
+
+    state: "announced",
+    links: [],
     title: "Banxico ajusta su postura ante la volatilidad cambiaria",
     summary:
       "El banco central comunica su lectura del tipo de cambio y de la inflación tras semanas de presión comercial.",

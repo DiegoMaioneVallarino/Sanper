@@ -7,3 +7,18 @@ export {
   ENGINE_VERSION,
   MATCH_AUTO_THRESHOLD,
 } from "./processArticle";
+export {
+  brierScore,
+  communityProbability,
+  evidenceSummary,
+  recencyWeight,
+  reputationFromHistory,
+  weightedMedian,
+} from "./forecast";
+export {
+  levelFor,
+  playerStats,
+  POINTS,
+  type PlayerCounts,
+  type PlayerStats,
+} from "./player";
