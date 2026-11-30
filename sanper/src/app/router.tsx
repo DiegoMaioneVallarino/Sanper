@@ -1,3 +1,4 @@
+import { ResearchPage } from "../features/research/ResearchPage";
 import { AtlasPage } from "../features/atlas/AtlasPage";
 import {
   createBrowserRouter,
@@ -49,6 +50,7 @@ import { ModerationPage } from "../features/events/moderation/ModerationPage";
 
     children: [
       { path: "/atlas", element: <AtlasPage /> },
+      { path: "/investigacion", element: <ResearchPage /> },
       {
         path: "/",
         element: <HomePage />,
