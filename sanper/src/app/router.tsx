@@ -1,3 +1,4 @@
+import { AtlasPage } from "../features/atlas/AtlasPage";
 import {
   createBrowserRouter,
   RouterProvider,
@@ -47,6 +48,7 @@ import { ModerationPage } from "../features/events/moderation/ModerationPage";
     element: <MainLayout />,
 
     children: [
+      { path: "/atlas", element: <AtlasPage /> },
       {
         path: "/",
         element: <HomePage />,
@@ -114,4 +116,4 @@ import { ModerationPage } from "../features/events/moderation/ModerationPage";
 
 export function AppRouter() {
   return <RouterProvider router={router} />;
-}
+}

@@ -1,3 +1,4 @@
+import { worldCapitals } from "../../data/worldCapitals";
 import {
   useEffect,
   useMemo,
@@ -19,7 +20,7 @@ import {
   timelineRange,
 } from "../EventTimeline/EventTimeline";
 import { StoryCard } from "./StoryCard";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { usePlayer } from "../../../events/play/kit";
 import {
@@ -85,6 +86,13 @@ export function WorldMap({ stories }: WorldMapProps) {
   const localMarkers=workspace.entities ? workspace.markers.filter(m=>kindFilter==="all"||m.kind===kindFilter):[];
   const entity=workspace.markers.find(m=>m.id===entityId);
   const from=workspace.markers.find(m=>m.id===origin), to=workspace.markers.find(m=>m.id===destination);
+  useEffect(()=>{
+    const id=params.get("entity"), code=params.get("country");
+    if(id){setEntityId(id);setCountry(null);setSelectedId(null);setKindFilter("all");setWorkspace(w=>({...w,entities:true}));}
+    if(code){const capital=worldCapitals.find(c=>c.countryCode===code);if(capital)setCountry({...capital,countryCode:code});setEntityId(null);}
+    if(params.get("newEntity")==="1")setTool("entity");
+    if(id||code||params.has("newEntity")){const next=new URLSearchParams(params);next.delete("entity");next.delete("country");next.delete("newEntity");setParams(next,{replace:true});}
+  },[params,setParams]);
   const [mode, setMode] = useState<MapMode>(null);
   const [mapPlay, setMapPlay] = useState<MapPlay>(null);
 
@@ -208,7 +216,7 @@ export function WorldMap({ stories }: WorldMapProps) {
   return (
     <div className="world-map">
       <div className="workspace-toolbar">
-        <strong>Map Workspace <small>· Local</small></strong>
+        <strong>Map Workspace <small>· Local</small></strong><Link to="/atlas" className="workspace-atlas-link">Atlas de entidades ↗</Link>
         <button aria-pressed={tool==="explore"&&!mode} onClick={()=>{setTool("explore");setMode(null);setOrigin(null);setDestination(null);setDraft(null);}}>Explorar</button>
         <button aria-pressed={mode?.type==="pin"} onClick={()=>{setTool("explore");setMode({type:"pin"});setDraft(null);setOrigin(null);setDestination(null);}}>+ Evento</button>
         <button aria-pressed={tool==="entity"} onClick={()=>{setTool("entity");setMode(null);setDraft(null);setOrigin(null);setDestination(null);}}>+ Entidad</button>
@@ -349,8 +357,8 @@ export function WorldMap({ stories }: WorldMapProps) {
         )}
       </div>
 
-      {country && <section className="workspace-context"><button onClick={()=>setCountry(null)}>Cerrar ×</button><strong>{country.countryCode ? countryName(country.countryCode) : "Ubicación"}</strong><small>{visibleStories.filter(s=>s.countries.some(c=>c.countryCode.toUpperCase()===country.countryCode)).length} acontecimientos visibles · {workspace.markers.filter(m=>m.countryCode===country.countryCode).length} entidades locales</small><button onClick={()=>{setDraft(country);setCountry(null);}}>+ Entidad aquí</button><button onClick={()=>{setMapPlay({type:"register",preset:{...country,name:country.countryCode?countryName(country.countryCode):"Ubicación"}});setCountry(null);}}>+ Evento aquí</button>{visibleStories.filter(s=>s.countries.some(c=>c.countryCode.toUpperCase()===country.countryCode)).map(s=><button key={s.id} onClick={()=>{setSelectedId(s.id);setCountry(null);setWorkspace(w=>({...w,events:true}));}}>{s.title}</button>)}</section>}
-      {entity && <section className="workspace-context"><button onClick={()=>setEntityId(null)}>Cerrar ×</button><strong>{entity.name}</strong><small>{entity.kind} · Propuesta local sin verificar</small><a href={entity.source} target="_blank" rel="noreferrer">Consultar fuente</a><button onClick={()=>{setTool("connect");setOrigin(entity.id);setDestination(null);setEntityId(null);}}>Conectar desde aquí</button>{workspace.connections.filter(c=>c.from===entity.id||c.to===entity.id).map(c=><small key={c.id}>{workspace.markers.find(m=>m.id===c.from)?.name} → {c.label} → {workspace.markers.find(m=>m.id===c.to)?.name}</small>)}</section>}
+      {country && <section className="workspace-context"><button onClick={()=>setCountry(null)}>Cerrar ×</button><strong>{country.countryCode ? countryName(country.countryCode) : "Ubicación"}</strong><small>{visibleStories.filter(s=>s.countries.some(c=>c.countryCode.toUpperCase()===country.countryCode)).length} acontecimientos visibles · {workspace.markers.filter(m=>m.countryCode===country.countryCode).length} entidades locales</small>{country.countryCode&&<Link to={`/atlas?id=country:${country.countryCode}`}>Abrir ficha del territorio</Link>}<button onClick={()=>{setDraft(country);setCountry(null);}}>+ Entidad aquí</button><button onClick={()=>{setMapPlay({type:"register",preset:{...country,name:country.countryCode?countryName(country.countryCode):"Ubicación"}});setCountry(null);}}>+ Evento aquí</button>{visibleStories.filter(s=>s.countries.some(c=>c.countryCode.toUpperCase()===country.countryCode)).map(s=><button key={s.id} onClick={()=>{setSelectedId(s.id);setCountry(null);setWorkspace(w=>({...w,events:true}));}}>{s.title}</button>)}</section>}
+      {entity && <section className="workspace-context"><button onClick={()=>setEntityId(null)}>Cerrar ×</button><strong>{entity.name}</strong><small>{entity.kind} · Propuesta local sin verificar</small><Link to={`/atlas?id=${encodeURIComponent(entity.id)}`}>Abrir ficha en Atlas</Link><a href={entity.source} target="_blank" rel="noreferrer">Consultar fuente</a><button onClick={()=>{setTool("connect");setOrigin(entity.id);setDestination(null);setEntityId(null);}}>Conectar desde aquí</button>{workspace.connections.filter(c=>c.from===entity.id||c.to===entity.id).map(c=><small key={c.id}>{workspace.markers.find(m=>m.id===c.from)?.name} → {c.label} → {workspace.markers.find(m=>m.id===c.to)?.name}</small>)}</section>}
       {draft && <MarkerEditor key={`${draft.latitude}:${draft.longitude}`} point={draft} onCancel={()=>setDraft(null)} onSave={m=>{setWorkspace(w=>({...w,entities:true,markers:[...w.markers,m]}));setKindFilter("all");setDraft(null);setEntityId(m.id);}}/>}
       {from&&to&&<ConnectionEditor key={`${from.id}:${to.id}`} from={from} to={to} onCancel={()=>{setOrigin(null);setDestination(null);setTool("explore");}} onSave={c=>{setWorkspace(w=>({...w,links:true,connections:[...w.connections,c]}));setOrigin(null);setDestination(null);setTool("explore");setEntityId(c.from);}}/>}
       <EventTimeline
