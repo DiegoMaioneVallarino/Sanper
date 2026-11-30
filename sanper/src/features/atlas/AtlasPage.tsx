@@ -6,6 +6,7 @@ import { MAP_REGIONS } from '../global-map/config/mapRegions';
 import { worldCapitals } from '../global-map/data/worldCapitals';
 import { countryName } from '../events/play/plays';
 import './atlas.css';
+import { RelationsPanel } from './RelationsPanel';
 import { EntityStatePanel } from './EntityStatePanel';
 
 const codes = [...new Set(Object.values(MAP_REGIONS).flat().map(c=>c.toUpperCase()))];
@@ -31,8 +32,8 @@ export function AtlasPage(){
  <section className="atlas-detail">{error&&<p role="alert">{error}</p>}{selected?<><small>{selected.kind} / {country?'Catálogo territorial':'Propuesta local sin verificar'}</small><h2>{selected.name}</h2>{marker&&<p>{marker.latitude.toFixed(3)}, {marker.longitude.toFixed(3)} · {marker.countryCode?countryName(marker.countryCode):'Sin territorio'}</p>}{country&&<p>{worldCapitals.find(c=>c.countryCode===country)?.city??'Capital no incluida en el catálogo local'}</p>}
  <ProfileEditor key={selected.id} name={selected.name} kind={marker?.kind} description={marker?.description??profile?.description??''} sources={marker?[...new Set([marker.source,...(marker.sources??[])])]:profile?.sources??[]} onSave={(name,kind,description,sources)=>{const updatedAt=new Date().toISOString();return marker&&kind?save({...world,markers:world.markers.map(m=>m.id===marker.id?{...m,name,kind,description,source:sources[0],sources,updatedAt}:m)}):country?save({...world,countryProfiles:{...world.countryProfiles,[country]:{description,sources,updatedAt}}}):false;}}/>
  <EntityStatePanel key={selected.id} properties={world.entityProperties?.[selected.id]??[]} onSave={next=>save({...world,entityProperties:{...world.entityProperties,[selected.id]:next}})}/>
- <h3>{country?'Entidades en el territorio':'Relaciones registradas'}</h3>{country?world.markers.filter(m=>m.countryCode===country).map(m=><button className="atlas-related" key={m.id} onClick={()=>setParams({id:m.id})}>{m.name} · {m.kind}</button>):world.connections.filter(c=>c.from===id||c.to===id).map(c=>{const other=world.markers.find(m=>m.id===(c.from===id?c.to:c.from));return <div className="atlas-relation" key={c.id}><button className="atlas-related" disabled={!other} onClick={()=>other&&setParams({id:other.id})}>{c.from===id?'→':'←'} {c.label} · {other?.name??'Entidad no disponible'}</button>{validSource(c.source)&&<a href={c.source} target="_blank" rel="noreferrer">Fuente</a>}</div>;})}
- {!(country?world.markers.some(m=>m.countryCode===country):world.connections.some(c=>c.from===id||c.to===id))&&<p>No hay registros relacionados todavía.</p>}
+ <RelationsPanel key={selected.id} selected={selected} entries={entries} connections={world.connections} onSave={connections=>save({...world,connections})} onSelect={id=>setParams({id})}/>
+ {country&&<><h3>Entidades en el territorio</h3>{world.markers.filter(m=>m.countryCode===country).map(m=><button className="atlas-related" key={m.id} onClick={()=>setParams({id:m.id})}>{m.name} · {m.kind}</button>)}</>}
  <Link to={country?(worldCapitals.some(c=>c.countryCode===country)?`/global?country=${country}`:"/global"):`/global?entity=${encodeURIComponent(selected.id)}`}>Consultar en el mapa →</Link></>:<><h2>Selecciona una entidad</h2><p>Consulta sus fuentes, descripción y conexiones. Para incorporar nuevas entidades, utiliza el mapa.</p><Link to="/global?newEntity=1">+ Registrar entidad en el mapa</Link></>}</section></div></main>;
 }
 function ProfileEditor({name,kind,description,sources,onSave}:{name:string;kind?:Kind;description:string;sources:string[];onSave:(name:string,kind:Kind|undefined,description:string,sources:string[])=>boolean}){

@@ -95,7 +95,7 @@ export interface DotWorldMapProps {
   selectedCountry?: string | null;
   onSelectCountry?: (point: {latitude: number; longitude: number; countryCode: string | null}) => void;
   workspaceMarkers?: {id: string; name: string; latitude: number; longitude: number}[];
-  workspaceLinks?: {id: string; from: string; to: string}[];
+  workspaceLinks?: {id: string; from: string; to: string; label?:string; direction?:"directed"|"mutual"}[];
   onWorkspaceMarker?: (id: string) => void;
   pin?: { latitude: number; longitude: number } | null;
 }
@@ -533,13 +533,17 @@ export function DotWorldMap({
       })()}
 
       {grid && layout && (() => {
-        const points = workspaceMarkers.map(m => {
+        const project = (m: {id:string;name:string;latitude:number;longitude:number}) => {
           const {col,row} = coordinatesToCell(grid,m.latitude,m.longitude);
           return {...m,x:layout.offsetX+(col+.5)*layout.cell,y:layout.offsetY+(row+.5)*layout.cell};
-        }).filter(m => m.y >= layout.offsetY && m.y < layout.offsetY + grid.visibleRows*layout.cell);
+        };
+        const visible = (m: {y:number}) => m.y >= layout.offsetY && m.y < layout.offsetY + grid.visibleRows*layout.cell;
+        const points = workspaceMarkers.map(project).filter(visible);
+        const endpoints = [...points,...worldCapitals.map(c=>project({...c,id:`country:${c.countryCode}`,name:c.city})).filter(visible)];
         return <>
           {showLinks && <svg className="dot-map__links" width={layout.width} height={layout.height} aria-hidden="true">
-            {workspaceLinks.map(l => {const a=points.find(p=>p.id===l.from), b=points.find(p=>p.id===l.to); return a && b ? <line key={l.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#69d7ca" strokeDasharray="5 3"/> : null;})}
+            <defs><marker id="workspace-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path d="M0 0 L6 3 L0 6 Z" fill="#69d7ca"/></marker></defs>
+            {workspaceLinks.map(l => {const a=endpoints.find(p=>p.id===l.from), b=endpoints.find(p=>p.id===l.to); return a && b ? <g key={l.id}><title>{l.label}</title><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#69d7ca" strokeDasharray="5 3" markerEnd="url(#workspace-arrow)" markerStart={l.direction==="mutual"?"url(#workspace-arrow)":undefined}/></g> : null;})}
           </svg>}
           {points.map(m=><button key={m.id} type="button" className="workspace-marker" style={{left:m.x,top:m.y,pointerEvents:pickMode ? "none" : undefined}} title={m.name} aria-label={m.name} onClick={()=>onWorkspaceMarker?.(m.id)}/>)}
         </>;
